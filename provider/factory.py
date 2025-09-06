@@ -94,37 +94,23 @@ class ProviderFactory:
 
 def register_existing_providers():
     """自动注册项目中已有的数据provider"""
-<<<<<<< HEAD
 
-       # 注册主营业务provider
-       try:
-            from provider.fin_a_main_business_provider import AMainBusinessProvider
-=======
+    # 注册主营业务provider
     try:
+        from provider.fin_a_main_business_provider import AMainBusinessProvider
+        ProviderFactory.register_provider(
+            "a_main_business", AMainBusinessProvider)
+    except ImportError:
+        logger.warning("未能导入 AMainBusinessProvider")
 
-        # 注册主营业务provider
-        try:
-            from provider.a_main_business_provider import AMainBusinessProvider
->>>>>>> origin/main
-            ProviderFactory.register_provider(
-                "a_main_business", AMainBusinessProvider)
-        except ImportError:
-            logger.warning("未能导入 AMainBusinessProvider")
+    # 注册货币供应量provider
+    try:
+        from provider.macro_money_supply_provider_tushare import MacroMoneySupplyProviderTushare
+        ProviderFactory.register_provider(
+            "macro_money_supply", MacroMoneySupplyProviderTushare)
+    except ImportError:
+        logger.warning("未能导入 MacroMoneySupplyProviderTushare")
 
-        # 注册货币供应量provider
-        try:
-            from provider.macro_money_supply_provider_tushare import MacroMoneySupplyProviderTushare
-            ProviderFactory.register_provider(
-                "macro_money_supply", MacroMoneySupplyProviderTushare)
-        except ImportError:
-            logger.warning("未能导入 MacroMoneySupplyProviderTushare")
-
-<<<<<<< HEAD
-=======
-    except Exception as e:
-        logger.error(f"自动注册provider失败: {str(e)}")
-
->>>>>>> origin/main
 
 # 默认调用自动注册函数
 register_existing_providers()
