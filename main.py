@@ -99,6 +99,57 @@ def factory_run():
     logger.info('factory_run执行完成')
 
 
+def fetch_stock_price_data():
+    """获取A股股票价格数据的函数"""
+    logger = logging.getLogger(__name__)
+    logger.info('开始执行fetch_stock_price_data...')
+
+    try:
+        from fetcher.thread_fetcher import ThreadFetcher
+        from fetcher.stock_a_all_code_fetcher import StockAAllCodeFetcher
+        from provider.stock_a_price_provider_tushare import StockAPriceProviderTushare
+
+        # 获取股票列表
+        stock_code_fetcher = StockAAllCodeFetcher()
+        stock_list = stock_code_fetcher.get_all_stock_codes()
+        logger.info(f'成功获取 {len(stock_list)} 个股票代码')
+
+        # 使用少量股票作为示例
+        sample_stocks = stock_list[:5]  # 获取前5只股票
+        logger.info(f'将获取 {len(sample_stocks)} 个股票的价格数据')
+
+        # 创建多线程获取器
+        thread_fetcher = ThreadFetcher(
+            max_workers=15,  # 最大线程数
+            delay=2,      # 请求间隔
+            merge_results=True,  # 合并结果为一个DataFrame
+            use_cache=False  # 使用缓存
+        )
+
+        # 设置参数
+        params = {
+            'symbols': sample_stocks,
+            'adjust_option': 'all',  # 获取所有复权类型数据
+            # 可根据需要添加start_date和end_date参数
+        }
+
+        # 创建股票价格数据提供者
+        stock_price_provider = StockAPriceProviderTushare()
+
+        logger.info('开始批量获取股票价格数据...')
+        stock_price_data = thread_fetcher.run(
+            stock_price_provider, params)
+
+        # 保存数据
+        save_data(stock_price_data, 'stock_a_price_data')
+
+    except Exception as e:
+        logger.error(f'fetch_stock_price_data执行过程中出错: {str(e)}')
+        raise
+
+    logger.info('fetch_stock_price_data执行完成')
+
+
 def main():
     # 设置日志
     setup_logging('INFO')
@@ -107,7 +158,7 @@ def main():
     try:
         logger.info('应用启动成功')
 
-        factory_run()
+        fetch_stock_price_data()
 
     except Exception as e:
         logger.error(f'程序运行出错: {str(e)}')
