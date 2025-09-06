@@ -12,10 +12,10 @@ from dotenv import load_dotenv
 from utils.stock_utils import get_full_symbol
 from utils.http_utils import retry_on_http_error
 from utils.df_utils import safe_concat
-from provider.base_provider import SymbolDataProvider
+from provider.base_provider import BaseDataProvider
 
 
-class AMainBusinessProvider(SymbolDataProvider):
+class FinAMainBusinessProvider(BaseDataProvider):
     """基于Tushare的主营业务构成数据提供者实现"""
 
     def __init__(self, source='tushare'):
@@ -105,7 +105,7 @@ class AMainBusinessProvider(SymbolDataProvider):
             # 返回空DataFrame
             return pd.DataFrame()
 
-    def get_data(self, symbol: str) -> pd.DataFrame:
+    def get_data(self, params: dict) -> pd.DataFrame:
         """获取所有类型（产品、地区、行业）的主营业务构成数据
 
         Args:
@@ -114,6 +114,12 @@ class AMainBusinessProvider(SymbolDataProvider):
         Returns:
             合并后的主营业务构成数据DataFrame，包含报告期、类型标识和各项指标
         """
+        # 从参数字典中获取参数
+        symbol = params.get('symbol')
+        if not symbol:
+            self.logger.error("参数中缺少股票代码symbol")
+            return pd.DataFrame()
+
         self.logger.debug(f"开始获取股票 {symbol} 的所有类型主营业务构成数据")
         try:
             # 直接使用内部方法获取所有类型的数据

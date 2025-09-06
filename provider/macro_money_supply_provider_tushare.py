@@ -10,13 +10,13 @@ from typing import Dict, Any, Optional
 from dotenv import load_dotenv
 
 from utils.http_utils import retry_on_http_error
-from provider.base_provider import NonSymbolDataProvider
+from provider.base_provider import BaseDataProvider
 
 
-class MacroMoneySupplyProviderTushare(NonSymbolDataProvider):
+class MacroMoneySupplyProviderTushare(BaseDataProvider):
     """基于Tushare的货币供应量数据提供者实现"""
 
-    def __init__(self, source='tushare'):
+    def __init__(self):
         """初始化货币供应量数据提供者
 
         Args:
@@ -26,18 +26,13 @@ class MacroMoneySupplyProviderTushare(NonSymbolDataProvider):
         # 加载环境变量
         load_dotenv()
 
-        if source.upper() == 'TUSHARE':
-            # 从环境变量获取Tushare API Token
-            tushare_token = os.environ.get('TUSHARE_TOKEN')
-            if not tushare_token:
-                self.logger.error("未找到TUSHARE_TOKEN环境变量")
-                raise ValueError("TUSHARE_TOKEN环境变量未设置")
-            # 初始化Tushare API
-            self.pro = ts.pro_api(tushare_token)
-            self.source = source
-        else:
-            self.logger.error(f"不支持的数据源: {source}")
-            raise ValueError(f"不支持的数据源: {source}")
+        # 从环境变量获取Tushare API Token
+        tushare_token = os.environ.get('TUSHARE_TOKEN')
+        if not tushare_token:
+            self.logger.error("未找到TUSHARE_TOKEN环境变量")
+            raise ValueError("TUSHARE_TOKEN环境变量未设置")
+        # 初始化Tushare API
+        self.pro = ts.pro_api(tushare_token)
 
     @retry_on_http_error(max_retries=20, delay=2)
     def _fetch_api(self, start_m, end_m, fields):
@@ -50,29 +45,7 @@ class MacroMoneySupplyProviderTushare(NonSymbolDataProvider):
         )
         return df
 
-    def get_data(self) -> pd.DataFrame:
-        """获取货币供应量数据，默认获取最近5年的数据
-
-        Returns:
-            货币供应量数据DataFrame，包含月份和各项货币供应量指标
-        """
-        self.logger.debug(f"开始获取默认货币供应量数据")
-        try:
-            # 默认获取最近5年的数据
-            end_m = pd.Timestamp.now().strftime('%Y%m')
-            start_m = '201003'
-            fields = 'month,m0,m0_yoy,m1,m1_yoy,m2,m2_yoy'
-            self.logger.info(f'get_data')
-            return self.get_data_with_params(start_m=start_m, end_m=end_m, fields=fields)
-
-        except Exception as e:
-            # 异常处理
-            self.logger.error(
-                f"获取默认货币供应量数据失败: {str(e)}", exc_info=True)
-            # 返回空DataFrame
-            return pd.DataFrame()
-
-    def get_data_with_params(self, **kwargs) -> pd.DataFrame:
+    def get_data(self, params) -> pd.DataFrame:
         """获取货币供应量数据，支持传入参数
 
         Args:
@@ -85,9 +58,9 @@ class MacroMoneySupplyProviderTushare(NonSymbolDataProvider):
             货币供应量数据DataFrame
         """
         # 设置默认参数
-        start_m = kwargs.get('start_m', '195001')
-        end_m = kwargs.get('end_m', pd.Timestamp.now().strftime('%Y%m'))
-        fields = kwargs.get('fields', 'month,m0,m0_yoy,m1,m1_yoy,m2,m2_yoy')
+        start_m = params.get('start_m', '195001')
+        end_m = params.get('end_m', pd.Timestamp.now().strftime('%Y%m'))
+        fields = params.get('fields', 'month,m0,m0_yoy,m1,m1_yoy,m2,m2_yoy')
         self.logger.debug(
             f"开始获取货币供应量数据: start_m={start_m}, end_m={end_m}, fields={fields}")
         try:

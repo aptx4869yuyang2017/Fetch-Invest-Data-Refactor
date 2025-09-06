@@ -79,7 +79,7 @@ class ThreadFetcher:
             # 多股票批量获取
             self.logger.info(f"开始批量获取 {len(symbols)} 只股票的数据")
 
-            # 更新参数，去掉symbols，添加单个symbol参数
+            # 更新参数，去掉symbols
             base_params = params.copy()
             base_params.pop('symbols', None)
 
@@ -115,7 +115,7 @@ class ThreadFetcher:
 
         try:
             time.sleep(self.delay)  # 添加延迟
-            df = provider.get_data(**params)
+            df = provider.get_data(params)
 
             if df.empty:
                 self.logger.warning(f"未获取到股票 {symbol} 的数据")
@@ -218,11 +218,7 @@ class ThreadFetcher:
         try:
             time.sleep(self.delay)  # 添加延迟
 
-            # 尝试调用带参数的方法
-            if hasattr(provider, 'get_data_with_params'):
-                df = provider.get_data_with_params(**params)
-            else:
-                df = provider.get_data()
+            df = provider.get_data(params)
 
             if df.empty:
                 self.logger.warning("未获取到无标识符数据")

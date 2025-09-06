@@ -72,25 +72,25 @@ def factory_run():
 
         # 创建主营业务数据提供者
         a_main_business_provider = ProviderFactory.create_provider(
-            'a_main_business')
+            'fin_a_main_business')
 
         logger.info('开始批量获取主营业务数据...')
         main_business_data = thread_fetcher.run(
             a_main_business_provider, params)
 
-        save_data(main_business_data, 'a_main_business_data')
+        save_data(main_business_data, 'fin_a_main_business')
 
         # 获取货币供应量数据
 
-        money_supply_provider = ProviderFactory.create_provider(
-            'macro_money_supply')
+        # money_supply_provider = ProviderFactory.create_provider(
+        #     'macro_money_supply')
 
-        # 使用ThreadFetcher获取数据
-        money_supply_data = thread_fetcher.run(
-            money_supply_provider)
+        # # 使用ThreadFetcher获取数据
+        # money_supply_data = thread_fetcher.run(
+        #     money_supply_provider)
 
-        # 保存数据
-        save_data(money_supply_data, 'macro_money_supply_data')
+        # # 保存数据
+        # save_data(money_supply_data, 'macro_money_supply_data')
 
     except Exception as e:
         logger.error(f'factory_run执行过程中出错: {str(e)}')
@@ -115,7 +115,7 @@ def fetch_stock_price_data():
         logger.info(f'成功获取 {len(stock_list)} 个股票代码')
 
         # 使用少量股票作为示例
-        sample_stocks = stock_list[:5]  # 获取前5只股票
+        sample_stocks = stock_list[:]
         logger.info(f'将获取 {len(sample_stocks)} 个股票的价格数据')
 
         # 创建多线程获取器
@@ -159,6 +159,7 @@ def main():
         logger.info('应用启动成功')
 
         fetch_stock_price_data()
+        # factory_run()
 
     except Exception as e:
         logger.error(f'程序运行出错: {str(e)}')

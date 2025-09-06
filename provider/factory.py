@@ -97,11 +97,11 @@ def register_existing_providers():
 
     # 注册主营业务provider
     try:
-        from provider.fin_a_main_business_provider import AMainBusinessProvider
+        from provider.fin_a_main_business_provider import FinAMainBusinessProvider
         ProviderFactory.register_provider(
-            "a_main_business", AMainBusinessProvider)
+            "fin_a_main_business", FinAMainBusinessProvider)
     except ImportError:
-        logger.warning("未能导入 AMainBusinessProvider")
+        logger.warning("未能导入 FinAMainBusinessProvider")
 
     # 注册货币供应量provider
     try:
