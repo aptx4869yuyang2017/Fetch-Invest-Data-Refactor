@@ -24,7 +24,7 @@ class StockAPriceProviderTushare(BaseDataProvider):
             raise ValueError("TUSHARE_TOKEN环境变量未设置")
         self.pro = ts.pro_api(tushare_token)
 
-    @retry_on_http_error(max_retries=20, delay=2)
+    @retry_on_http_error(max_retries=20, delay=3)
     def _fetch_api(self, symbol: str, adj: str, start_date: str, end_date: str) -> pd.DataFrame:
         """获取指定复权类型的行情数据"""
         full_symbol = get_full_symbol(symbol, type='suffix')
