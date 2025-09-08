@@ -2,6 +2,10 @@ import logging
 from pathlib import Path
 
 from datautils import FileStorage, DBStorage
+
+from fetcher.thread_fetcher import ThreadFetcher
+from fetcher.stock_a_all_code_fetcher import StockAAllCodeFetcher
+
 fs = FileStorage()
 db = DBStorage()
 
@@ -48,8 +52,6 @@ def factory_run():
     try:
         # 从ProviderFactory创建AMainBusinessProvider实例
         from provider.factory import ProviderFactory
-        from fetcher.thread_fetcher import ThreadFetcher
-        from fetcher.stock_a_all_code_fetcher import StockAAllCodeFetcher
 
         # 获取股票列表
         stock_code_fetcher = StockAAllCodeFetcher()
@@ -105,8 +107,6 @@ def fetch_stock_price_data():
     logger.info('开始执行fetch_stock_price_data...')
 
     try:
-        from fetcher.thread_fetcher import ThreadFetcher
-        from fetcher.stock_a_all_code_fetcher import StockAAllCodeFetcher
         from provider.stock_a_price_provider_tushare import StockAPriceProviderTushare
 
         # 获取股票列表
@@ -150,6 +150,71 @@ def fetch_stock_price_data():
     logger.info('fetch_stock_price_data执行完成')
 
 
+def fetch_financial_report_data():
+    """获取A股财务报表数据的函数"""
+    logger = logging.getLogger(__name__)
+    logger.info('开始执行fetch_financial_report_data...')
+
+    try:
+        from provider.fin_a_report_provider_tushare import AFinancialReportProviderTushare
+
+        # 获取股票列表
+        stock_code_fetcher = StockAAllCodeFetcher()
+        stock_list = stock_code_fetcher.get_all_stock_codes()
+        logger.info(f'成功获取 {len(stock_list)} 个股票代码')
+
+        # 使用少量股票作为示例
+        sample_stocks = stock_list[:]
+        logger.info(f'将获取 {len(sample_stocks)} 个股票的财务报表数据')
+
+        # 创建多线程获取器
+        thread_fetcher = ThreadFetcher(
+            max_workers=15,  # 最大线程数
+            delay=2,      # 请求间隔
+            merge_results=True,  # 合并结果为一个DataFrame
+            use_cache=False  # 使用缓存
+        )
+
+        # 创建财务报表数据提供者
+        financial_report_provider = AFinancialReportProviderTushare()
+
+        # 获取资产负债表数据
+        # logger.info('开始批量获取资产负债表数据...')
+        # params_balance_sheet = {
+        #     'symbols': sample_stocks,
+        #     'report_type': 'balance_sheet'
+        # }
+        # balance_sheet_data = thread_fetcher.run(
+        #     financial_report_provider, params_balance_sheet)
+        # save_data(balance_sheet_data, 'fin_a_balance_sheet')
+
+        # 获取利润表数据
+        # logger.info('开始批量获取利润表数据...')
+        # params_income_statement = {
+        #     'symbols': sample_stocks,
+        #     'report_type': 'income_statement'
+        # }
+        # income_statement_data = thread_fetcher.run(
+        #     financial_report_provider, params_income_statement)
+        # save_data(income_statement_data, 'fin_a_income_statement')
+
+        # 获取现金流量表数据
+        logger.info('开始批量获取现金流量表数据...')
+        params_cash_flow = {
+            'symbols': sample_stocks,
+            'report_type': 'cash_flow'
+        }
+        cash_flow_data = thread_fetcher.run(
+            financial_report_provider, params_cash_flow)
+        save_data(cash_flow_data, 'fin_a_cash_flow')
+
+    except Exception as e:
+        logger.error(f'fetch_financial_report_data执行过程中出错: {str(e)}')
+        raise
+
+    logger.info('fetch_financial_report_data执行完成')
+
+
 def main():
     # 设置日志
     setup_logging('INFO')
@@ -158,8 +223,10 @@ def main():
     try:
         logger.info('应用启动成功')
 
-        fetch_stock_price_data()
+        # 可选择要运行的数据获取函数
+        # fetch_stock_price_data()
         # factory_run()
+        fetch_financial_report_data()
 
     except Exception as e:
         logger.error(f'程序运行出错: {str(e)}')
