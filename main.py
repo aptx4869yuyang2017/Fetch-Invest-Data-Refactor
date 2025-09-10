@@ -230,7 +230,7 @@ def fetch_financial_report_data(report_types=None):
         logger.info(f'成功获取 {len(stock_list)} 个股票代码')
 
         # 使用少量股票作为示例
-        sample_stocks = stock_list[:5]
+        sample_stocks = stock_list[:]
         logger.info(f'将获取 {len(sample_stocks)} 个股票的财务报表数据')
 
         # 创建多线程获取器
@@ -246,12 +246,14 @@ def fetch_financial_report_data(report_types=None):
 
         # 确定要获取的报表类型
         if report_types is None or report_types == 'all':
-            report_types = ['balance_sheet', 'income_statement', 'cash_flow']
+            report_types = ['balance_sheet', 'income_statement',
+                            'cash_flow', 'financial_indicator']
         elif isinstance(report_types, str):
             report_types = [report_types]
 
         # 确保报表类型有效
-        valid_report_types = ['balance_sheet', 'income_statement', 'cash_flow']
+        valid_report_types = [
+            'balance_sheet', 'income_statement', 'cash_flow', 'financial_indicator']
         report_types = [rt for rt in report_types if rt in valid_report_types]
 
         if not report_types:
@@ -293,6 +295,17 @@ def fetch_financial_report_data(report_types=None):
                 financial_report_provider, params_cash_flow)
             save_data(cash_flow_data, 'fin_a_cash_flow')
 
+        # 获取财务指标数据
+        if 'financial_indicator' in report_types:
+            logger.info('开始批量获取财务指标数据...')
+            params_financial_indicator = {
+                'symbols': sample_stocks,
+                'report_type': 'financial_indicator'
+            }
+            financial_indicator_data = thread_fetcher.run(
+                financial_report_provider, params_financial_indicator)
+            save_data(financial_indicator_data, 'fin_a_financial_indicator')
+
     except Exception as e:
         logger.error(f'fetch_financial_report_data执行过程中出错: {str(e)}')
         raise
@@ -332,9 +345,9 @@ def main():
         # fetch_main_business_data()  # 获取A股股票主营业务数据
         # fetch_macro_money_supply_data()  # 获取货币供应量数据
         # fetch_macro_data()
-        test()
+        # test()
 
-        # fetch_financial_report_data(report_types=None)
+        fetch_financial_report_data(report_types='financial_indicator')
 
     except Exception as e:
         logger.error(f'程序运行出错: {str(e)}')
