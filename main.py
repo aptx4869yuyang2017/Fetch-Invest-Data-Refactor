@@ -122,6 +122,45 @@ def fetch_macro_money_supply_data():
     logger.info('fetch_macro_money_supply_data执行完成')
 
 
+def fetch_macro_social_finance_data():
+    """获取社会融资规模数据的函数"""
+    logger = logging.getLogger(__name__)
+    logger.info('开始执行fetch_macro_social_finance_data...')
+
+    try:
+        from provider.factory import ProviderFactory
+
+        thread_fetcher = ThreadFetcher(
+            max_workers=1,  # 最大线程数
+            delay=2,      # 请求间隔
+            merge_results=True,  # 合并结果为一个DataFrame
+            use_cache=False  # 使用缓存
+        )
+
+        # 获取社会融资规模数据
+        social_finance_provider = ProviderFactory.create_provider(
+            'macro_social_finance')
+
+        # 可以根据需要设置参数，如start_m和end_m
+        params = {
+            'start_m': '200001',  # 开始月份
+            'end_m': None,  # 结束月份，None表示当前月份
+        }
+
+        # 使用ThreadFetcher获取数据
+        social_finance_data = thread_fetcher.run(
+            social_finance_provider, params)
+
+        # 保存数据
+        save_data(social_finance_data, 'macro_social_finance_data')
+
+    except Exception as e:
+        logger.error(f'fetch_macro_social_finance_data执行过程中出错: {str(e)}')
+        raise
+
+    logger.info('fetch_macro_social_finance_data执行完成')
+
+
 def fetch_stock_price_data():
     """获取A股股票价格数据的函数"""
     logger = logging.getLogger(__name__)
@@ -261,6 +300,25 @@ def fetch_financial_report_data(report_types=None):
     logger.info('fetch_financial_report_data执行完成')
 
 
+def fetch_macro_data():
+    fetch_macro_money_supply_data()
+    fetch_macro_social_finance_data()
+
+
+def test():
+    import tushare as ts
+    import os
+    from dotenv import load_dotenv
+    load_dotenv()
+    # 从环境变量获取Tushare API Token
+    tushare_token = os.environ.get('TUSHARE_TOKEN')
+    # 初始化Tushare API
+    pro = ts.pro_api(tushare_token)
+    df = pro.income(ts_code='000651.SZ',
+                    start_date='20240101', end_date='20241231')
+    fs.save_to_csv(df, 'income.csv')
+
+
 def main():
     # 设置日志
     setup_logging('INFO')
@@ -273,8 +331,10 @@ def main():
         # fetch_stock_price_data()
         # fetch_main_business_data()  # 获取A股股票主营业务数据
         # fetch_macro_money_supply_data()  # 获取货币供应量数据
+        # fetch_macro_data()
+        test()
 
-        fetch_financial_report_data(report_types=None)
+        # fetch_financial_report_data(report_types=None)
 
     except Exception as e:
         logger.error(f'程序运行出错: {str(e)}')

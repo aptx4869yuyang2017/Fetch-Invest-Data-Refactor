@@ -110,6 +110,14 @@ def register_existing_providers():
             "macro_money_supply", MacroMoneySupplyProviderTushare)
     except ImportError:
         logger.warning("未能导入 MacroMoneySupplyProviderTushare")
+    
+    # 注册社会融资规模provider
+    try:
+        from provider.macro_social_finance_provider_tushare import MacroSocialFinanceProviderTushare
+        ProviderFactory.register_provider(
+            "macro_social_finance", MacroSocialFinanceProviderTushare)
+    except ImportError:
+        logger.warning("未能导入 MacroSocialFinanceProviderTushare")
 
 
 # 默认调用自动注册函数
