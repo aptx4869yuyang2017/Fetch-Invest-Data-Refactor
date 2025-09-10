@@ -45,12 +45,12 @@ def setup_logging(level_str='INFO'):
     )
 
 
-def factory_run():
+def fetch_main_business_data():
+    """获取A股股票主营业务数据的函数"""
     logger = logging.getLogger(__name__)
-    logger.info('开始执行factory_run...')
+    logger.info('开始执行fetch_main_business_data...')
 
     try:
-        # 从ProviderFactory创建AMainBusinessProvider实例
         from provider.factory import ProviderFactory
 
         # 获取股票列表
@@ -58,7 +58,7 @@ def factory_run():
         stock_list = stock_code_fetcher.get_all_stock_codes()
         logger.info(f'成功获取 {len(stock_list)} 个股票代码')
 
-        sample_stocks = stock_list[:5]
+        sample_stocks = stock_list[:]
         logger.info(f'将获取 {len(sample_stocks)} 个股票的主营业务数据')
 
         thread_fetcher = ThreadFetcher(
@@ -82,23 +82,44 @@ def factory_run():
 
         save_data(main_business_data, 'fin_a_main_business')
 
-        # 获取货币供应量数据
-
-        # money_supply_provider = ProviderFactory.create_provider(
-        #     'macro_money_supply')
-
-        # # 使用ThreadFetcher获取数据
-        # money_supply_data = thread_fetcher.run(
-        #     money_supply_provider)
-
-        # # 保存数据
-        # save_data(money_supply_data, 'macro_money_supply_data')
-
     except Exception as e:
-        logger.error(f'factory_run执行过程中出错: {str(e)}')
+        logger.error(f'fetch_main_business_data执行过程中出错: {str(e)}')
         raise
 
-    logger.info('factory_run执行完成')
+    logger.info('fetch_main_business_data执行完成')
+
+
+def fetch_macro_money_supply_data():
+    """获取货币供应量数据的函数"""
+    logger = logging.getLogger(__name__)
+    logger.info('开始执行fetch_macro_money_supply_data...')
+
+    try:
+        from provider.factory import ProviderFactory
+
+        thread_fetcher = ThreadFetcher(
+            max_workers=15,  # 最大线程数
+            delay=2,      # 请求间隔
+            merge_results=True,  # 合并结果为一个DataFrame
+            use_cache=False  # 使用缓存
+        )
+
+        # 获取货币供应量数据
+        money_supply_provider = ProviderFactory.create_provider(
+            'macro_money_supply')
+
+        # 使用ThreadFetcher获取数据
+        money_supply_data = thread_fetcher.run(
+            money_supply_provider)
+
+        # 保存数据
+        save_data(money_supply_data, 'macro_money_supply_data')
+
+    except Exception as e:
+        logger.error(f'fetch_macro_money_supply_data执行过程中出错: {str(e)}')
+        raise
+
+    logger.info('fetch_macro_money_supply_data执行完成')
 
 
 def fetch_stock_price_data():
@@ -150,8 +171,14 @@ def fetch_stock_price_data():
     logger.info('fetch_stock_price_data执行完成')
 
 
-def fetch_financial_report_data():
-    """获取A股财务报表数据的函数"""
+def fetch_financial_report_data(report_types=None):
+    """获取A股财务报表数据的函数
+
+    参数:
+        report_types: 字符串或列表，表示要获取的报表类型。可选值：
+                     'balance_sheet'（资产负债表）、'income_statement'（利润表）、'cash_flow'（现金流量表）
+                     默认为None，表示获取所有报表
+    """
     logger = logging.getLogger(__name__)
     logger.info('开始执行fetch_financial_report_data...')
 
@@ -164,7 +191,7 @@ def fetch_financial_report_data():
         logger.info(f'成功获取 {len(stock_list)} 个股票代码')
 
         # 使用少量股票作为示例
-        sample_stocks = stock_list[:]
+        sample_stocks = stock_list[:5]
         logger.info(f'将获取 {len(sample_stocks)} 个股票的财务报表数据')
 
         # 创建多线程获取器
@@ -178,35 +205,54 @@ def fetch_financial_report_data():
         # 创建财务报表数据提供者
         financial_report_provider = AFinancialReportProviderTushare()
 
+        # 确定要获取的报表类型
+        if report_types is None or report_types == 'all':
+            report_types = ['balance_sheet', 'income_statement', 'cash_flow']
+        elif isinstance(report_types, str):
+            report_types = [report_types]
+
+        # 确保报表类型有效
+        valid_report_types = ['balance_sheet', 'income_statement', 'cash_flow']
+        report_types = [rt for rt in report_types if rt in valid_report_types]
+
+        if not report_types:
+            logger.warning('未指定有效的报表类型，将获取所有报表')
+            report_types = valid_report_types
+
+        logger.info(f'将获取以下类型的财务报表: {report_types}')
+
         # 获取资产负债表数据
-        # logger.info('开始批量获取资产负债表数据...')
-        # params_balance_sheet = {
-        #     'symbols': sample_stocks,
-        #     'report_type': 'balance_sheet'
-        # }
-        # balance_sheet_data = thread_fetcher.run(
-        #     financial_report_provider, params_balance_sheet)
-        # save_data(balance_sheet_data, 'fin_a_balance_sheet')
+        if 'balance_sheet' in report_types:
+            logger.info('开始批量获取资产负债表数据...')
+            params_balance_sheet = {
+                'symbols': sample_stocks,
+                'report_type': 'balance_sheet'
+            }
+            balance_sheet_data = thread_fetcher.run(
+                financial_report_provider, params_balance_sheet)
+            save_data(balance_sheet_data, 'fin_a_balance_sheet')
 
         # 获取利润表数据
-        # logger.info('开始批量获取利润表数据...')
-        # params_income_statement = {
-        #     'symbols': sample_stocks,
-        #     'report_type': 'income_statement'
-        # }
-        # income_statement_data = thread_fetcher.run(
-        #     financial_report_provider, params_income_statement)
-        # save_data(income_statement_data, 'fin_a_income_statement')
+        if 'income_statement' in report_types:
+            logger.info('开始批量获取利润表数据...')
+            params_income_statement = {
+                'symbols': sample_stocks,
+                'report_type': 'income_statement'
+            }
+            income_statement_data = thread_fetcher.run(
+                financial_report_provider, params_income_statement)
+            save_data(income_statement_data, 'fin_a_income_statement')
 
         # 获取现金流量表数据
-        logger.info('开始批量获取现金流量表数据...')
-        params_cash_flow = {
-            'symbols': sample_stocks,
-            'report_type': 'cash_flow'
-        }
-        cash_flow_data = thread_fetcher.run(
-            financial_report_provider, params_cash_flow)
-        save_data(cash_flow_data, 'fin_a_cash_flow')
+        if 'cash_flow' in report_types:
+            logger.info('开始批量获取现金流量表数据...')
+            params_cash_flow = {
+                'symbols': sample_stocks,
+                'report_type': 'cash_flow'
+            }
+            cash_flow_data = thread_fetcher.run(
+                financial_report_provider, params_cash_flow)
+            save_data(cash_flow_data, 'fin_a_cash_flow')
 
     except Exception as e:
         logger.error(f'fetch_financial_report_data执行过程中出错: {str(e)}')
@@ -225,8 +271,10 @@ def main():
 
         # 可选择要运行的数据获取函数
         # fetch_stock_price_data()
-        # factory_run()
-        fetch_financial_report_data()
+        # fetch_main_business_data()  # 获取A股股票主营业务数据
+        # fetch_macro_money_supply_data()  # 获取货币供应量数据
+
+        fetch_financial_report_data(report_types=None)
 
     except Exception as e:
         logger.error(f'程序运行出错: {str(e)}')
