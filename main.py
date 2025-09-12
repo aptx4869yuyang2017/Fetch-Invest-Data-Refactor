@@ -89,7 +89,7 @@ def fetch_main_business_data():
     logger.info('fetch_main_business_data执行完成')
 
 
-def fetch_macro_data_batch(data_types=None, start_m=None, end_m=None):
+def fetch_macro_data(data_types=None, start_m=None, end_m=None):
     """批量获取多种宏观经济数据
 
     参数:
@@ -113,6 +113,11 @@ def fetch_macro_data_batch(data_types=None, start_m=None, end_m=None):
         'social_finance': {
             'provider_type': 'macro_social_finance',
             'save_file_name': 'macro_social_finance',
+            'params': None
+        },
+        'gdp': {
+            'provider_type': 'macro_gdp',
+            'save_file_name': 'macro_gdp',
             'params': None
         }
         # 未来可以在这里添加更多宏观数据类型的配置
@@ -164,23 +169,6 @@ def fetch_macro_data_batch(data_types=None, start_m=None, end_m=None):
 
     logger.info(f'fetch_macro_data_batch执行完成，成功获取 {len(results)} 种宏观数据')
     return results
-
-
-def fetch_macro_data(data_type='money_supply', start_m=None, end_m=None):
-    """获取宏观经济数据的通用函数
-
-    参数:
-        data_type: 数据类型，'money_supply'表示货币供应量数据，'social_finance'表示社会融资规模数据
-        start_m: 开始月份，格式为'YYYYMM'，仅对社会融资规模数据有效
-        end_m: 结束月份，格式为'YYYYMM'，None表示当前月份，仅对社会融资规模数据有效
-
-    返回:
-        获取的宏观经济数据
-    """
-    # 调用批量获取函数，但只获取指定的数据类型
-    results = fetch_macro_data_batch(
-        data_types=[data_type], start_m=start_m, end_m=end_m)
-    return results.get(data_type)
 
 
 def fetch_stock_price_data():
@@ -367,12 +355,9 @@ def main():
 
         # 可选择要运行的数据获取函数
         # fetch_stock_price_data()
-        # fetch_main_business_data()  # 获取A股股票主营业务数据
-        # fetch_macro_money_supply_data()  # 获取货币供应量数据
         # fetch_macro_data()
-        # fetch_macro_data(data_type='money_supply')
-        # fetch_macro_data(data_type='social_finance')
-        fetch_macro_data_batch()  # 获取所有支持的宏观数据
+
+        fetch_macro_data()  # 获取所有支持的宏观数据
         # test_akshare()
 
         # fetch_financial_report_data(report_types='financial_indicator')
