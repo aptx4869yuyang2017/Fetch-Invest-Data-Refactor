@@ -89,76 +89,98 @@ def fetch_main_business_data():
     logger.info('fetch_main_business_data执行完成')
 
 
-def fetch_macro_money_supply_data():
-    """获取货币供应量数据的函数"""
+def fetch_macro_data_batch(data_types=None, start_m=None, end_m=None):
+    """批量获取多种宏观经济数据
+
+    参数:
+        data_types: 数据类型列表，如果为None则获取所有支持的宏观数据
+        start_m: 开始月份，格式为'YYYYMM'，仅对社会融资规模数据有效
+        end_m: 结束月份，格式为'YYYYMM'，None表示当前月份，仅对社会融资规模数据有效
+
+    返回:
+        字典，键为数据类型，值为对应的数据
+    """
     logger = logging.getLogger(__name__)
-    logger.info('开始执行fetch_macro_money_supply_data...')
+    logger.info('开始执行fetch_macro_data_batch...')
 
-    try:
-        from provider.factory import ProviderFactory
-
-        thread_fetcher = ThreadFetcher(
-            max_workers=15,  # 最大线程数
-            delay=2,      # 请求间隔
-            merge_results=True,  # 合并结果为一个DataFrame
-            use_cache=False  # 使用缓存
-        )
-
-        # 获取货币供应量数据
-        money_supply_provider = ProviderFactory.create_provider(
-            'macro_money_supply')
-
-        # 使用ThreadFetcher获取数据
-        money_supply_data = thread_fetcher.run(
-            money_supply_provider)
-
-        # 保存数据
-        save_data(money_supply_data, 'macro_money_supply_data')
-
-    except Exception as e:
-        logger.error(f'fetch_macro_money_supply_data执行过程中出错: {str(e)}')
-        raise
-
-    logger.info('fetch_macro_money_supply_data执行完成')
-
-
-def fetch_macro_social_finance_data():
-    """获取社会融资规模数据的函数"""
-    logger = logging.getLogger(__name__)
-    logger.info('开始执行fetch_macro_social_finance_data...')
-
-    try:
-        from provider.factory import ProviderFactory
-
-        thread_fetcher = ThreadFetcher(
-            max_workers=1,  # 最大线程数
-            delay=2,      # 请求间隔
-            merge_results=True,  # 合并结果为一个DataFrame
-            use_cache=False  # 使用缓存
-        )
-
-        # 获取社会融资规模数据
-        social_finance_provider = ProviderFactory.create_provider(
-            'macro_social_finance')
-
-        # 可以根据需要设置参数，如start_m和end_m
-        params = {
-            'start_m': '200001',  # 开始月份
-            'end_m': None,  # 结束月份，None表示当前月份
+    # 定义支持的宏观数据类型配置
+    macro_data_config = {
+        'money_supply': {
+            'provider_type': 'macro_money_supply',
+            'save_file_name': 'macro_money_supply',
+            'params': None
+        },
+        'social_finance': {
+            'provider_type': 'macro_social_finance',
+            'save_file_name': 'macro_social_finance',
+            'params': None
         }
+        # 未来可以在这里添加更多宏观数据类型的配置
+    }
 
-        # 使用ThreadFetcher获取数据
-        social_finance_data = thread_fetcher.run(
-            social_finance_provider, params)
+    # 确定要获取的数据类型
+    if data_types is None:
+        data_types = list(macro_data_config.keys())
+    else:
+        # 验证请求的数据类型是否都支持
+        for data_type in data_types:
+            if data_type not in macro_data_config:
+                raise ValueError(
+                    f'不支持的数据类型: {data_type}，支持的类型有: {list(macro_data_config.keys())}')
 
-        # 保存数据
-        save_data(social_finance_data, 'macro_social_finance_data')
+    results = {}
 
-    except Exception as e:
-        logger.error(f'fetch_macro_social_finance_data执行过程中出错: {str(e)}')
-        raise
+    # 依次获取每种数据类型
+    for data_type in data_types:
+        try:
+            config = macro_data_config[data_type]
 
-    logger.info('fetch_macro_social_finance_data执行完成')
+            # 使用单线程获取宏观数据
+            thread_fetcher = ThreadFetcher(
+                max_workers=1,  # 宏观数据只需要单线程
+                delay=2,      # 请求间隔
+                merge_results=True,  # 合并结果为一个DataFrame
+                use_cache=False  # 使用缓存
+            )
+
+            # 获取数据
+            from provider.factory import ProviderFactory
+            provider = ProviderFactory.create_provider(config['provider_type'])
+
+            # 使用ThreadFetcher获取数据
+            if config['params']:
+                data = thread_fetcher.run(provider, config['params'])
+            else:
+                data = thread_fetcher.run(provider)
+
+            # 保存数据
+            save_data(data, config['save_file_name'])
+
+            results[data_type] = data
+
+        except Exception as e:
+            logger.error(f'获取 {data_type} 数据时出错: {str(e)}')
+            # 继续获取其他数据类型，不会因为一种失败而中断
+
+    logger.info(f'fetch_macro_data_batch执行完成，成功获取 {len(results)} 种宏观数据')
+    return results
+
+
+def fetch_macro_data(data_type='money_supply', start_m=None, end_m=None):
+    """获取宏观经济数据的通用函数
+
+    参数:
+        data_type: 数据类型，'money_supply'表示货币供应量数据，'social_finance'表示社会融资规模数据
+        start_m: 开始月份，格式为'YYYYMM'，仅对社会融资规模数据有效
+        end_m: 结束月份，格式为'YYYYMM'，None表示当前月份，仅对社会融资规模数据有效
+
+    返回:
+        获取的宏观经济数据
+    """
+    # 调用批量获取函数，但只获取指定的数据类型
+    results = fetch_macro_data_batch(
+        data_types=[data_type], start_m=start_m, end_m=end_m)
+    return results.get(data_type)
 
 
 def fetch_stock_price_data():
@@ -313,12 +335,7 @@ def fetch_financial_report_data(report_types=None):
     logger.info('fetch_financial_report_data执行完成')
 
 
-def fetch_macro_data():
-    fetch_macro_money_supply_data()
-    fetch_macro_social_finance_data()
-
-
-def test():
+def test_tushare():
     import tushare as ts
     import os
     from dotenv import load_dotenv
@@ -327,9 +344,17 @@ def test():
     tushare_token = os.environ.get('TUSHARE_TOKEN')
     # 初始化Tushare API
     pro = ts.pro_api(tushare_token)
-    df = pro.income(ts_code='000651.SZ',
-                    start_date='20240101', end_date='20241231')
-    fs.save_to_csv(df, 'income.csv')
+    df = pro.fund_nav(ts_code='003765.SZ')
+    fs.save_to_csv(df, 'fund_nav')
+
+
+def test_akshare():
+    import akshare as ak
+    symbol = '003765'
+    fund_open_fund_info_em_df = ak.fund_open_fund_info_em(
+        symbol=symbol, indicator="单位净值走势")
+
+    fs.save_to_csv(fund_open_fund_info_em_df, 'fund_open_fund_info_em_df')
 
 
 def main():
@@ -345,14 +370,18 @@ def main():
         # fetch_main_business_data()  # 获取A股股票主营业务数据
         # fetch_macro_money_supply_data()  # 获取货币供应量数据
         # fetch_macro_data()
-        # test()
+        # fetch_macro_data(data_type='money_supply')
+        # fetch_macro_data(data_type='social_finance')
+        fetch_macro_data_batch()  # 获取所有支持的宏观数据
+        # test_akshare()
 
-        fetch_financial_report_data(report_types='financial_indicator')
+        # fetch_financial_report_data(report_types='financial_indicator')
 
     except Exception as e:
         logger.error(f'程序运行出错: {str(e)}')
         raise
 
 
+# 如果直接运行脚本，则执行所有数据获取任务
 if __name__ == '__main__':
     main()
