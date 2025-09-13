@@ -1,13 +1,16 @@
 import logging
 from pathlib import Path
+import yaml
 
 from datautils import FileStorage, DBStorage
 
 from fetcher.thread_fetcher import ThreadFetcher
 from fetcher.stock_a_all_code_fetcher import StockAAllCodeFetcher
+from utils.config_utils import ConfigLoader
 
 fs = FileStorage()
 db = DBStorage()
+config_loader = ConfigLoader()
 
 
 def save_data(data, data_name):
@@ -19,7 +22,7 @@ def save_data(data, data_name):
     """
     logger = logging.getLogger(__name__)
     if not data.empty:
-        fs.save_to_csv(data.head(1000), data_name)
+        fs.save_to_csv(data.head(10000), data_name)
         fs.save_to_parquet(data, data_name)
         logger.info(
             f'{data_name}数据已成功保存，共 {len(data)} 行，{len(data.columns)} 列记录')
@@ -345,6 +348,67 @@ def test_akshare():
     fs.save_to_csv(fund_open_fund_info_em_df, 'fund_open_fund_info_em_df')
 
 
+def fetch_fund_open(fund_codes=None):
+    """获取开放基金数据的函数
+
+    参数:
+        fund_codes: 基金代码列表，如果为None则使用配置文件中的代码
+        indicators: 指标名称列表，可选值包括："单位净值走势", "累计净值走势", "累计收益率走势", "阶段涨幅", "年度涨幅", "同类排名", "资产配置", "行业配置"
+                    默认为None，表示获取所有支持的指标
+    """
+    logger = logging.getLogger(__name__)
+    logger.info('开始执行fetch_fund_data...')
+
+    try:
+
+        # 优先使用传入的fund_codes参数，如果为None则通过配置文件获取
+        if fund_codes is None:
+            # 获取完整的基金列表，包含名称和代码
+            funds = config_loader.get_funds()
+            fund_codes = [fund['code'] for fund in funds]
+
+            # 记录基金名称和代码的对应关系
+            fund_names_str = ', '.join(
+                [f'{fund["name"]}({fund["code"]})' for fund in funds])
+            logger.info(f'将获取 {len(fund_codes)} 个基金的 每日净值数据')
+        else:
+            # 如果传入了基金代码，则使用它们
+            logger.info(f'将获取 {len(fund_codes)} 个基金的 每日净值数据')
+            logger.info(f'基金代码: {fund_codes}')
+
+        # 创建多线程获取器
+        thread_fetcher = ThreadFetcher(
+            max_workers=10,  # 基金数据使用较少的线程数
+            delay=2,        # 请求间隔
+            merge_results=True,  # 合并结果为一个DataFrame
+            use_cache=False  # 使用缓存
+        )
+
+        # 从工厂创建基金数据提供者
+        from provider.factory import ProviderFactory
+        fund_provider = ProviderFactory.create_provider('fund_open_akshare')
+
+        try:
+            # 设置参数
+            params = {
+                'symbols': fund_codes
+            }
+            fund_data = thread_fetcher.run(fund_provider, params)
+
+            save_data(fund_data, f'fund_open_price')
+
+        except Exception as e:
+            logger.error(
+                f'获取基金数据时出错: {str(e)}')
+            # 继续获取其他基金或指标，不会因为一个失败而中断
+
+    except Exception as e:
+        logger.error(f'fetch_fund_data执行过程中出错: {str(e)}')
+        raise
+
+    logger.info('fetch_fund_data执行完成')
+
+
 def main():
     # 设置日志
     setup_logging('INFO')
@@ -357,10 +421,15 @@ def main():
         # fetch_stock_price_data()
         # fetch_macro_data()
 
-        fetch_macro_data()  # 获取所有支持的宏观数据
+        # fetch_macro_data()  # 获取所有支持的宏观数据
         # test_akshare()
 
         # fetch_financial_report_data(report_types='financial_indicator')
+
+        # 获取基金数据（默认获取示例基金的单位净值走势）
+        # 可以通过参数指定基金代码和指标类型，例如：
+        # fetch_fund_data(fund_codes=['003765', '161725'], indicators=['单位净值走势', '累计净值走势'])
+        fetch_fund_open()
 
     except Exception as e:
         logger.error(f'程序运行出错: {str(e)}')

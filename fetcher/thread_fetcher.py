@@ -77,7 +77,7 @@ class ThreadFetcher:
             return data
         elif symbols is not None:
             # 多股票批量获取
-            self.logger.info(f"开始批量获取 {len(symbols)} 只股票的数据")
+            self.logger.info(f"开始批量获取 {len(symbols)} 只 symbol 的数据")
 
             # 更新参数，去掉symbols
             base_params = params.copy()
@@ -110,7 +110,7 @@ class ThreadFetcher:
         if self.use_cache:
             cached_data = self.cache.get(cache_key)
             if cached_data is not None:
-                self.logger.debug(f"从缓存获取股票 {symbol} 的数据")
+                self.logger.debug(f"从缓存获取 symbol {symbol} 的数据")
                 return pd.DataFrame(cached_data)
 
         try:
@@ -118,9 +118,9 @@ class ThreadFetcher:
             df = provider.get_data(params)
 
             if df.empty:
-                self.logger.warning(f"未获取到股票 {symbol} 的数据")
+                self.logger.warning(f"未获取到 symbol {symbol} 的数据")
             else:
-                self.logger.debug(f"成功获取股票 {symbol} 的数据，共 {len(df)} 条记录")
+                self.logger.debug(f"成功获取 symbol {symbol} 的数据，共 {len(df)} 条记录")
 
                 # 缓存数据
                 if self.use_cache:
@@ -137,7 +137,8 @@ class ThreadFetcher:
 
             return df
         except Exception as e:
-            self.logger.error(f"获取股票 {symbol} 的数据失败: {str(e)}", exc_info=True)
+            self.logger.error(
+                f"获取 symbol {symbol} 的数据失败: {str(e)}", exc_info=True)
             return pd.DataFrame()
 
     def _fetch_multiple(self, provider: Any, symbols: List[str], base_params: Dict[str, Any]) -> Union[pd.DataFrame, Dict[str, pd.DataFrame]]:
@@ -191,7 +192,7 @@ class ThreadFetcher:
             merged_df = pd.concat(
                 dfs_to_merge, ignore_index=True) if dfs_to_merge else pd.DataFrame()
 
-            self.logger.info(f"已将 {success_count} 只股票的数据合并为一个DataFrame")
+            self.logger.info(f"已将 {success_count} 只 symbol 的数据合并为一个DataFrame")
             return merged_df
 
         return results

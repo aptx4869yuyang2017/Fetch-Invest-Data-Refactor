@@ -126,6 +126,14 @@ def register_existing_providers():
             "macro_gdp", MacroGdpProviderTushare)
     except ImportError:
         logger.warning("未能导入 MacroGdpProviderTushare")
+    
+    # 注册开放基金数据provider
+    try:
+        from provider.fund_open_provider_akshare import FundOpenProviderAkshare
+        ProviderFactory.register_provider(
+            "fund_open_akshare", FundOpenProviderAkshare)
+    except ImportError:
+        logger.warning("未能导入 FundOpenProviderAkshare")
 
 
 # 默认调用自动注册函数
